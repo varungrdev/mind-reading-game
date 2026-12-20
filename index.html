@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mind reading game</title>
+<meta name="claude:search" content="A browser magic trick game where an on-screen magician reads the name you are thinking of. You say how many letters the name has, then pick which row of a letter grid each letter sits in, twice, and the magician reveals the name with sound and confetti. Set on a red velvet theatre stage with a top-hatted magician and a crystal ball, playable in English or Kannada.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Baloo+Tamma+2:wght@600;800&family=Noto+Sans+Kannada:wght@400;700&family=Nunito:wght@400;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#22060e;--curt:#8e1426;--curt2:#5a0a18;--ink:#f7ecd9;--soft:#d9bfae;--tile:#f7ecd9;--tink:#3a0a17;--acc:#43d3c6;--acc2:#1e8f86;--bad:#ff7a8a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+:lang(kn) body{font-family:"Noto Sans Kannada",Nunito,system-ui,sans-serif}
+h1,h2,.disp{font-family:"Abril Fatface",Georgia,serif;font-weight:400;line-height:1.1;margin:0}
+:lang(kn) h1,:lang(kn) h2{font-family:"Baloo Tamma 2","Noto Sans Kannada",sans-serif;font-weight:800;line-height:1.2}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+
+/* stage */
+.theatre{position:relative;min-height:100%;display:flex;flex-direction:column;background:
+  radial-gradient(ellipse 60% 70% at 50% 18%,rgba(255,236,200,.16),transparent 70%),
+  linear-gradient(#2c0812,#1a040a);overflow:hidden}
+.side{position:absolute;top:0;bottom:0;width:clamp(18px,5vw,70px);z-index:0;
+  background:repeating-linear-gradient(90deg,var(--curt2) 0 6px,var(--curt) 14px,#b11d33 18px,var(--curt) 22px,var(--curt2) 30px)}
+.side.l{left:0;border-bottom-right-radius:60% 12%}.side.r{right:0;border-bottom-left-radius:60% 12%}
+.cur{position:absolute;top:0;bottom:0;width:51%;z-index:5;pointer-events:none;
+  background:repeating-linear-gradient(90deg,var(--curt2) 0 10px,var(--curt) 24px,#b11d33 30px,var(--curt) 36px,var(--curt2) 50px);
+  animation:open 1.6s .3s cubic-bezier(.6,0,.3,1) forwards}
+.cur.l{left:0;--x:-100%}.cur.r{right:0;--x:100%}
+@keyframes open{to{transform:translateX(var(--x))}}
+.valance{position:relative;z-index:6;height:34px;background:repeating-radial-gradient(circle at 30px -6px,var(--curt) 0 26px,var(--curt2) 27px 30px,transparent 31px) 0 0/60px 40px,var(--curt2);box-shadow:0 6px 14px rgba(0,0,0,.5)}
+.inner{position:relative;z-index:1;flex:1;width:100%;max-width:1240px;margin:0 auto;padding:16px clamp(28px,7vw,96px) 0;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px}
+header h1{font-size:clamp(30px,5vw,48px)}
+header p{margin:2px 0 0;color:var(--soft)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;border:2px solid rgba(247,236,217,.35);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;border-radius:999px;padding:6px 14px;min-height:38px;font-weight:800}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--tink)}
+.chip{border:2px solid rgba(247,236,217,.35);background:none;border-radius:999px;padding:6px 14px;min-height:44px;font-weight:800}
+.chip[aria-pressed=false]{opacity:.6;text-decoration:line-through}
+.score{font-weight:800;color:var(--acc);padding:0 6px}
+.stage{flex:1;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr);gap:clamp(12px,3vw,36px);align-items:end;margin-top:12px}
+.mag{position:relative;align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end}
+.say{position:relative;background:var(--ink);color:var(--tink);border-radius:20px;padding:14px 18px;font-weight:700;font-size:17px;margin-bottom:14px;min-height:80px;box-shadow:0 8px 0 rgba(0,0,0,.25)}
+.say::after{content:"";position:absolute;left:44%;bottom:-14px;border:14px solid transparent;border-bottom:0;border-top-color:var(--ink)}
+.say.pop{animation:pop .35s ease}
+@keyframes pop{from{transform:scale(.94);opacity:.4}}
+.wizbtn{background:none;border:0;padding:0;display:block;margin:0 auto;width:100%;max-width:360px}
+svg.wiz{width:100%;height:auto;display:block}
+#body{transform-origin:150px 320px;transform-box:view-box}
+.nod #body{animation:nod .45s ease}
+@keyframes nod{40%{transform:rotate(-3deg) translateY(4px)}}
+.cheer #body{animation:cheer .5s ease 3}
+@keyframes cheer{50%{transform:translateY(-16px)}}
+#wand{transform-origin:245px 162px;transform-box:view-box}
+.nod #wand,.cheer #wand,.thinking #wand{animation:wave .5s ease-in-out infinite alternate}
+@keyframes wave{to{transform:rotate(-22deg)}}
+.floor{height:26px;background:linear-gradient(#5b2a17,#3b190c);border-top:4px solid #7a3d22;position:relative;z-index:1}
+
+/* card */
+.card{background:rgba(20,3,8,.74);border:2px solid rgba(247,236,217,.18);border-radius:22px;padding:clamp(14px,2.4vw,26px);margin-bottom:22px;box-shadow:0 20px 40px rgba(0,0,0,.4)}
+.card h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
+.card p{margin:.3em 0 .8em;color:var(--soft)}
+.btn{background:var(--acc);color:#05201e;border:0;border-radius:999px;padding:12px 24px;min-height:44px;font-weight:800;font-size:17px;box-shadow:0 4px 0 var(--acc2)}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--acc2)}
+.ghost{background:transparent;border:2px solid rgba(247,236,217,.35);border-radius:999px;padding:9px 18px;min-height:44px;font-weight:700}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:8px}
+.nums button{min-height:54px;border-radius:14px;border:0;background:var(--tile);color:var(--tink);font-weight:800;font-size:20px;box-shadow:0 4px 0 #b9a48e;transition:transform .15s}
+.nums button:hover{background:#fff;transform:translateY(-3px)}
+
+/* boards */
+.board{display:grid;gap:7px}
+.row{display:grid;grid-template-columns:4.4em minmax(0,1fr) 4.6em;align-items:center;gap:8px;width:100%;text-align:left;border:2px solid transparent;background:rgba(247,236,217,.06);border-radius:14px;padding:6px 8px;min-height:50px;transition:background .15s,border-color .15s}
+button.row:hover,button.row:focus-visible{border-color:var(--acc);background:rgba(67,211,198,.14)}
+button.row:hover .t{transform:translateY(-3px)}
+button.row.chosen{background:var(--acc);border-color:var(--acc)}
+.row .lab{font-weight:800;color:var(--soft);font-size:14px}
+.tiles{display:flex;flex-wrap:wrap;gap:5px}
+.t{width:2.1em;height:2.1em;display:grid;place-items:center;border-radius:8px;background:var(--tile);color:var(--tink);font-weight:800;font-family:Nunito,sans-serif;font-size:clamp(14px,1.8vw,18px);box-shadow:0 3px 0 #b9a48e;transition:transform .15s}
+.t.e{background:rgba(247,236,217,.08);box-shadow:none}
+.tally{font-weight:800;color:var(--acc);text-align:right;font-size:15px}
+.mix .t{animation:fly .55s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes fly{from{transform:translateY(-40px) rotate(-25deg) scale(.4);opacity:0}}
+.prog{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
+.prog i{width:28px;height:8px;border-radius:9px;background:rgba(247,236,217,.18);transition:background .3s}
+.prog i.on{background:var(--acc)}
+.hint{font-size:14px;color:var(--soft)}
+.reveal{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px;perspective:600px}
+.reveal .t{width:2.4em;height:2.6em;font-size:clamp(22px,4vw,34px);font-family:"Abril Fatface",Georgia,serif;font-weight:400;animation:flip .6s ease both}
+@keyframes flip{from{transform:rotateY(90deg);opacity:0}}
+.field{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.field input{flex:1 1 180px;font:inherit;font-size:18px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:10px 14px;border-radius:12px;border:2px solid var(--acc);background:#22060e;color:var(--ink);min-height:44px}
+.check{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}
+.check li{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ok{color:var(--acc);font-weight:800}.no{color:var(--bad);font-weight:700}
+
+/* wizard */
+.ballglow{opacity:.25}
+.thinking .ballglow{animation:glow .8s ease-in-out infinite alternate}
+@keyframes glow{from{opacity:.3}to{opacity:1}}
+.star{transform-origin:center;transform-box:fill-box;animation:twinkle 1.6s ease-in-out infinite}
+@keyframes twinkle{50%{transform:scale(.6) rotate(30deg);opacity:.6}}
+.lid{opacity:0;transition:opacity .3s}
+.thinking .lid{opacity:1}
+.cf{position:fixed;top:-20px;width:10px;height:14px;z-index:9;pointer-events:none;animation:fall 2.6s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+
+@media(max-width:760px){
+  .stage{grid-template-columns:minmax(0,1fr)}
+  .mag{flex-direction:row;align-items:flex-end;gap:10px}
+  .wizbtn{width:38%;max-width:150px;margin:0}
+  .say{flex:1;margin-bottom:30px;font-size:16px}
+  .say::after{left:-12px;bottom:18px;border:12px solid transparent;border-left:0;border-right-color:var(--ink)}
+  .row{grid-template-columns:3.6em minmax(0,1fr) 3.4em}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.cur{display:none}}
+</style>
+</head>
+<body>
+<section class="theatre">
+  <div class="side l"></div><div class="side r"></div>
+  <div class="cur l"></div><div class="cur r"></div>
+  <div class="valance"></div>
+  <div class="inner">
+    <header>
+      <div>
+        <h1 data-t="title">Mind reading game</h1>
+        <p data-t="tag">Zandor the magician will read the name in your head.</p>
+      </div>
+      <div class="tools">
+        <span class="score" id="score"></span>
+        <div class="seg" role="group" aria-label="Language">
+          <button id="en" data-lang="en" aria-pressed="true">English</button>
+          <button id="kn" data-lang="kn" aria-pressed="false" lang="kn">ಕನ್ನಡ</button>
+        </div>
+        <button class="chip" id="snd" aria-pressed="true">Sound</button>
+      </div>
+    </header>
+    <div class="stage">
+      <div class="mag" id="mag">
+        <div class="say" id="say" aria-live="polite"></div>
+        <button class="wizbtn" id="wizbtn" aria-label="Poke Zandor">
+        <svg class="wiz" viewBox="0 0 300 330" aria-hidden="true">
+          <defs>
+            <radialGradient id="ball" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#e9fffd"/><stop offset=".45" stop-color="#5fd9cf"/><stop offset="1" stop-color="#0f5b5a"/></radialGradient>
+            <radialGradient id="aura" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#9ffff5" stop-opacity=".9"/><stop offset="1" stop-color="#43d3c6" stop-opacity="0"/></radialGradient>
+            <linearGradient id="cape" x1="0" x2="1"><stop offset="0" stop-color="#1b1030"/><stop offset="1" stop-color="#2d1a4a"/></linearGradient>
+          </defs>
+          <ellipse cx="150" cy="322" rx="120" ry="9" fill="#000" opacity=".35"/>
+          <g id="body">
+          <path d="M70 320 C80 230 95 190 150 178 C205 190 220 230 230 320Z" fill="url(#cape)"/>
+          <path d="M150 178 C205 190 220 230 230 320 L196 320 C190 250 180 210 150 190Z" fill="#120a22"/>
+          <path d="M110 196 L150 186 L190 196 L170 240 L150 210 L130 240Z" fill="#8e1426"/>
+          <path d="M132 196 L150 260 L168 196 L150 188Z" fill="#f7ecd9"/>
+          <path d="M138 200 L150 206 L162 200 L162 212 L150 206 L138 212Z" fill="#43d3c6"/>
+          <rect x="138" y="160" width="24" height="26" rx="8" fill="#d99a72"/>
+          <ellipse cx="150" cy="128" rx="40" ry="44" fill="#f0b98f"/>
+          <path d="M150 84 C178 84 190 104 190 128 C190 160 172 172 150 172 C166 160 176 140 172 110Z" fill="#d99a72"/>
+          <ellipse cx="110" cy="132" rx="7" ry="11" fill="#e2a47c"/><ellipse cx="190" cy="132" rx="7" ry="11" fill="#d08e67"/>
+          <ellipse cx="134" cy="124" rx="9" ry="10" fill="#fff"/><ellipse cx="166" cy="124" rx="9" ry="10" fill="#fff"/>
+          <circle id="pl" cx="134" cy="124" r="4.5" fill="#1a0a10"/><circle id="pr" cx="166" cy="124" r="4.5" fill="#1a0a10"/>
+          <path class="lid" d="M124 124 Q134 112 144 124 Q134 128 124 124Z M156 124 Q166 112 176 124 Q166 128 156 124Z" fill="#e0a47e"/>
+          <path d="M122 108 Q134 100 144 108 M156 108 Q166 100 178 108" stroke="#2a1a14" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <path d="M150 146 C140 140 124 142 116 152 C126 150 136 154 150 152 C164 154 174 150 184 152 C176 142 160 140 150 146Z" fill="#2a1a14"/>
+          <path d="M140 160 Q150 166 160 160" stroke="#8a3d2c" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <ellipse cx="150" cy="90" rx="60" ry="12" fill="#120a14"/>
+          <path d="M112 90 L116 22 Q150 12 184 22 L188 90Z" fill="#1d1322"/>
+          <path d="M150 15 Q170 15 184 22 L188 90 L166 90Z" fill="#0e0812"/>
+          <path d="M115 66 L185 66 L186 82 L114 82Z" fill="#8e1426"/>
+          <path d="M120 26 Q126 22 134 21 L131 64 L118 64Z" fill="#3a2a44" opacity=".7"/>
+          <path d="M200 210 C225 205 238 186 244 166" stroke="#241536" stroke-width="18" stroke-linecap="round" fill="none"/>
+          <g id="wand">
+            <circle cx="245" cy="162" r="10" fill="#f0b98f"/>
+            <path d="M246 160 L270 98" stroke="#111" stroke-width="6" stroke-linecap="round"/>
+            <path d="M266 108 L270 98" stroke="#f7ecd9" stroke-width="6" stroke-linecap="round"/>
+            <path class="star" d="M272 70 L277 84 L292 85 L280 94 L284 108 L272 100 L260 108 L264 94 L252 85 L267 84Z" fill="#43d3c6"/>
+          </g>
+          </g>
+          <circle class="ballglow" cx="112" cy="262" r="58" fill="url(#aura)"/>
+          <path d="M84 312 L140 312 L132 296 L92 296Z" fill="#5b2a17"/>
+          <path d="M112 312 L140 312 L132 296 L112 296Z" fill="#3b190c"/>
+          <circle cx="112" cy="264" r="36" fill="url(#ball)"/>
+          <ellipse cx="100" cy="250" rx="10" ry="6" fill="#fff" opacity=".7" transform="rotate(-30 100 250)"/>
+          <path d="M78 270 C70 250 80 236 92 232" stroke="#f0b98f" stroke-width="14" stroke-linecap="round" fill="none"/>
+        </svg>
+        </button>
+      </div>
+      <div class="card" id="card"></div>
+    </div>
+  </div>
+  <div class="floor"></div>
+</section>
+
+<script>
+{
+const ROWS=['ABCDE','FGHIJ','KLMNO','PQRST','UVWXY','Z'];
+const $=id=>document.getElementById(id);
+const card=$('card'),say=$('say'),mag=$('mag');
+const pickRand=a=>a[Math.floor(Math.random()*a.length)];
+
+const TX={
+en:{
+  title:'Mind reading game',tag:'Zandor the magician will read the name in your head.',
+  sound:'Sound',poke:'Poke Zandor',score:n=>n?`Minds read: ${n}`:'',
+  ord:i=>(['1st','2nd','3rd'][i]||(i+1)+'th'),row:k=>`Row ${k}`,
+  back:'Back',undo:'Undo',
+  introSay:'Welcome! I am Zandor. Think of any name, but do not tell me.',
+  introH:'Think of a name',introP:'A friend, a film star, your pet. Spell it in English letters, lock it in your mind and keep it secret.',
+  introBtn:'I have a name in mind',
+  lenSay:'Good. Now tell me only this: how many letters are in it?',lenH:'How many letters?',lenP:'Count the letters of your secret name.',
+  p1Say:o=>`Find the ${o} letter of your name. Which row is it in?`,p1H:(i,n)=>`Round one: letter ${i} of ${n}`,hint1:'Tip: press keys 1 to 6',
+  mixSay:'Watch closely. I turn every row you picked into a column…',mixH:'The shuffle',mixP:'Your rows, stood on end, one column per letter.',mixBtn:'Ask me again',
+  p2Say:o=>`Look again. Which row holds the ${o} letter of your name now?`,p2H:(i,n)=>`Round two: letter ${i} of ${n}`,hint2:'Tip: press keys 1 to 5',
+  thinkSay:'Wait a minute… the letters are rising in my crystal ball…',thinkH:'Reading your mind…',thinkP:'Concentrate on your name. Picture each letter.',
+  revSay:nm=>`Your name is… ${nm}!`,revBad:nm=>`I see… ${nm}? One letter is foggy. A row may have been mixed up.`,
+  revH:'The name in your mind',ask:'Did Zandor read your mind?',yes:"Yes, that's it!",no:'Not quite',
+  yesSay:'Ha! Zandor sees all. Shall we try another name?',again:'Read another name',
+  noSay:'Oh dear! Type your real name and I will find where we went astray.',realL:'Your real name',checkBtn:'Check',
+  lenOff:(m,n)=>`That name has ${m} letters, but you told me ${n}.`,
+  okL:'Correct',r1Off:(a,b)=>`Round one: you picked row ${a}, it is row ${b}`,r2Off:(a,b)=>`Round two: you picked row ${a}, it is row ${b}`,
+  allOk:'All your answers were right. Zandor must have sneezed!',tryAgain:'Try again',
+  quips:['Interesting…','I sense something…','Yes, yes…','The mists are parting…','Go on…','Hmm, curious…'],
+  pokes:['Hey! No peeking into my mind.',"Stop tickling, I'm concentrating!",'My hat holds many secrets.','Abracadabra!']
+},
+kn:{
+  title:'ಮನಸ್ಸು ಓದುವ ಆಟ',tag:'ಜಾದೂಗಾರ ಝಾಂಡರ್ ನಿಮ್ಮ ಮನಸ್ಸಿನಲ್ಲಿರುವ ಹೆಸರನ್ನು ಹೇಳುತ್ತಾರೆ.',
+  sound:'ಧ್ವನಿ',poke:'ಝಾಂಡರ್‌ರನ್ನು ತಟ್ಟಿ',score:n=>n?`ಓದಿದ ಮನಸ್ಸುಗಳು: ${n}`:'',
+  ord:i=>i===0?'ಮೊದಲ':`${i+1}ನೇ`,row:k=>`ಸಾಲು ${k}`,
+  back:'ಹಿಂದೆ',undo:'ರದ್ದುಮಾಡಿ',
+  introSay:'ನಮಸ್ಕಾರ! ನಾನು ಝಾಂಡರ್. ಯಾವುದಾದರೂ ಒಂದು ಹೆಸರನ್ನು ಮನಸ್ಸಿನಲ್ಲಿ ಇಟ್ಟುಕೊಳ್ಳಿ, ನನಗೆ ಹೇಳಬೇಡಿ.',
+  introH:'ಒಂದು ಹೆಸರನ್ನು ಯೋಚಿಸಿ',introP:'ಸ್ನೇಹಿತ, ಸಿನಿಮಾ ತಾರೆ ಅಥವಾ ನಿಮ್ಮ ಸಾಕುಪ್ರಾಣಿಯ ಹೆಸರು. ಅದನ್ನು ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರಗಳಲ್ಲಿ ಯೋಚಿಸಿ ಮತ್ತು ರಹಸ್ಯವಾಗಿಡಿ.',
+  introBtn:'ಹೆಸರು ಸಿದ್ಧವಾಗಿದೆ',
+  lenSay:'ಒಳ್ಳೆಯದು. ಈಗ ಇದನ್ನು ಮಾತ್ರ ಹೇಳಿ: ಹೆಸರಿನಲ್ಲಿ ಎಷ್ಟು ಅಕ್ಷರಗಳಿವೆ?',lenH:'ಎಷ್ಟು ಅಕ್ಷರಗಳು?',lenP:'ನಿಮ್ಮ ರಹಸ್ಯ ಹೆಸರಿನ ಅಕ್ಷರಗಳನ್ನು ಎಣಿಸಿ.',
+  p1Say:o=>`ನಿಮ್ಮ ಹೆಸರಿನ ${o} ಅಕ್ಷರವನ್ನು ಹುಡುಕಿ. ಅದು ಯಾವ ಸಾಲಿನಲ್ಲಿದೆ?`,p1H:(i,n)=>`ಮೊದಲ ಸುತ್ತು: ಅಕ್ಷರ ${i} / ${n}`,hint1:'ಸುಳಿವು: 1 ರಿಂದ 6 ಕೀಲಿಗಳನ್ನು ಒತ್ತಿ',
+  mixSay:'ಗಮನವಿಟ್ಟು ನೋಡಿ. ನೀವು ಆರಿಸಿದ ಪ್ರತಿ ಸಾಲನ್ನು ನಾನು ಕಾಲಂ ಆಗಿ ಬದಲಾಯಿಸುತ್ತೇನೆ…',mixH:'ಮಿಶ್ರಣ',mixP:'ನಿಮ್ಮ ಸಾಲುಗಳು ಈಗ ನಿಂತಿವೆ, ಪ್ರತಿ ಅಕ್ಷರಕ್ಕೆ ಒಂದು ಕಾಲಂ.',mixBtn:'ಮತ್ತೆ ಕೇಳಿ',
+  p2Say:o=>`ಮತ್ತೊಮ್ಮೆ ನೋಡಿ. ಈಗ ನಿಮ್ಮ ಹೆಸರಿನ ${o} ಅಕ್ಷರ ಯಾವ ಸಾಲಿನಲ್ಲಿದೆ?`,p2H:(i,n)=>`ಎರಡನೇ ಸುತ್ತು: ಅಕ್ಷರ ${i} / ${n}`,hint2:'ಸುಳಿವು: 1 ರಿಂದ 5 ಕೀಲಿಗಳನ್ನು ಒತ್ತಿ',
+  thinkSay:'ಒಂದು ನಿಮಿಷ… ನನ್ನ ಸ್ಫಟಿಕದ ಚೆಂಡಿನಲ್ಲಿ ಅಕ್ಷರಗಳು ಮೂಡುತ್ತಿವೆ…',thinkH:'ನಿಮ್ಮ ಮನಸ್ಸನ್ನು ಓದುತ್ತಿದ್ದೇನೆ…',thinkP:'ನಿಮ್ಮ ಹೆಸರಿನ ಮೇಲೆ ಗಮನಹರಿಸಿ. ಪ್ರತಿ ಅಕ್ಷರವನ್ನು ಕಲ್ಪಿಸಿಕೊಳ್ಳಿ.',
+  revSay:nm=>`ನಿಮ್ಮ ಹೆಸರು… ${nm}!`,revBad:nm=>`ನನಗೆ ಕಾಣುತ್ತಿದೆ… ${nm}? ಒಂದು ಅಕ್ಷರ ಮಸುಕಾಗಿದೆ. ಯಾವುದೋ ಸಾಲು ತಪ್ಪಾಗಿರಬಹುದು.`,
+  revH:'ನಿಮ್ಮ ಮನಸ್ಸಿನಲ್ಲಿದ್ದ ಹೆಸರು',ask:'ಝಾಂಡರ್ ನಿಮ್ಮ ಮನಸ್ಸನ್ನು ಓದಿದರೇ?',yes:'ಹೌದು, ಅದೇ!',no:'ಇಲ್ಲ',
+  yesSay:'ಹಹ! ಝಾಂಡರ್‌ಗೆ ಎಲ್ಲವೂ ಕಾಣುತ್ತದೆ. ಇನ್ನೊಂದು ಹೆಸರು ಪ್ರಯತ್ನಿಸೋಣವೇ?',again:'ಇನ್ನೊಂದು ಹೆಸರು',
+  noSay:'ಅಯ್ಯೋ! ನಿಮ್ಮ ನಿಜವಾದ ಹೆಸರನ್ನು ಟೈಪ್ ಮಾಡಿ, ಎಲ್ಲಿ ತಪ್ಪಾಯಿತು ಎಂದು ನೋಡೋಣ.',realL:'ನಿಮ್ಮ ನಿಜವಾದ ಹೆಸರು',checkBtn:'ಪರಿಶೀಲಿಸಿ',
+  lenOff:(m,n)=>`ಆ ಹೆಸರಿನಲ್ಲಿ ${m} ಅಕ್ಷರಗಳಿವೆ, ಆದರೆ ನೀವು ${n} ಎಂದು ಹೇಳಿದಿರಿ.`,
+  okL:'ಸರಿ',r1Off:(a,b)=>`ಮೊದಲ ಸುತ್ತು: ನೀವು ಸಾಲು ${a} ಆರಿಸಿದಿರಿ, ಸರಿಯಾದದ್ದು ಸಾಲು ${b}`,r2Off:(a,b)=>`ಎರಡನೇ ಸುತ್ತು: ನೀವು ಸಾಲು ${a} ಆರಿಸಿದಿರಿ, ಸರಿಯಾದದ್ದು ಸಾಲು ${b}`,
+  allOk:'ನಿಮ್ಮ ಎಲ್ಲಾ ಉತ್ತರಗಳು ಸರಿಯಾಗಿದ್ದವು. ಝಾಂಡರ್ ಸೀನಿರಬೇಕು!',tryAgain:'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ',
+  quips:['ಆಸಕ್ತಿಕರ…','ನನಗೇನೋ ಅನಿಸುತ್ತಿದೆ…','ಹೌದು, ಹೌದು…','ಮಂಜು ಸರಿಯುತ್ತಿದೆ…','ಮುಂದುವರಿಸಿ…','ಹ್ಮ್, ಕುತೂಹಲಕಾರಿ…'],
+  pokes:['ಹೇ! ನನ್ನ ಮನಸ್ಸನ್ನು ಇಣುಕಬೇಡಿ.','ಕಚಗುಳಿ ಇಡಬೇಡಿ, ನಾನು ಏಕಾಗ್ರನಾಗಿದ್ದೇನೆ!','ನನ್ನ ಟೋಪಿಯಲ್ಲಿ ಅನೇಕ ರಹಸ್ಯಗಳಿವೆ.','ಅಬ್ರಕಡಾಬ್ರ!']
+}};
+
+const store={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let lang=store.get('mrg-lang','en')==='kn'?'kn':'en';
+let sound=store.get('mrg-snd','1')==='1';
+let score=+store.get('mrg-score','0')||0;
+let S={step:'intro',n:5,r1:[],r2:[],sub:''};
+let timer=0,back=0,quip='';
+const T=()=>TX[lang];
+
+/* sound */
+let ac=null;
+function tone(f,d,type='sine',v=.12,when=0,f2){
+  if(!sound)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==='suspended')ac.resume();
+    const t=ac.currentTime+when,o=ac.createOscillator(),g=ac.createGain();
+    o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+    g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.05);
+  }catch{}
+}
+const sfx={
+  blip:()=>tone(520+Math.random()*200,.12,'triangle'),
+  whoosh:()=>tone(180,.7,'sawtooth',.05,0,1400),
+  roll:()=>{for(let i=0;i<34;i++)tone(90+(i%2)*14,.06,'square',.04+i*.001,i*.065)},
+  chime:i=>tone(660+i*90,.5,'sine',.12),
+  fan:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.4,'triangle',.12,i*.13)),
+  sad:()=>[392,330].forEach((f,i)=>tone(f,.4,'triangle',.1,i*.22)),
+  poke:()=>tone(300,.25,'sine',.12,0,900)
+};
+
+/* helpers */
+const tile=c=>c?`<span class="t">${c}</span>`:'<span class="t e"></span>';
+const prog=(done,n)=>`<div class="prog">${Array.from({length:n},(_,i)=>`<i class="${i<done?'on':''}"></i>`).join('')}</div>`;
+const tallyFor=(arr,k)=>arr.map((r,i)=>r===k?i+1:0).filter(Boolean).join(', ');
+const mixed=()=>[0,1,2,3,4].map(j=>S.r1.map(r=>ROWS[r][j]||''));
+const decode=()=>S.r1.map((r,i)=>ROWS[r][S.r2[i]]||'');
+const pretty=w=>w[0]+w.slice(1).toLowerCase();
+
+let cur="";
+function talk(t,temp){if(!temp)cur=t;say.textContent=t;say.classList.remove('pop');void say.offsetWidth;say.classList.add('pop')}
+function act(c){mag.classList.remove('nod','cheer');void mag.offsetWidth;mag.classList.add(c)}
+
+/* eyes follow the pointer */
+const svg=document.querySelector('svg.wiz');
+addEventListener('pointermove',e=>{
+  const b=svg.getBoundingClientRect(),sx=b.width/300;
+  [['pl',134],['pr',166]].forEach(([id,cx])=>{
+    const ex=b.left+cx*sx,ey=b.top+124*sx,dx=e.clientX-ex,dy=e.clientY-ey,d=Math.hypot(dx,dy)||1,m=Math.min(4,d/40);
+    $(id).setAttribute('transform',`translate(${(dx/d*m).toFixed(2)},${(dy/d*m).toFixed(2)})`);
+  });
+});
+
+function statics(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T()[e.dataset.t]);
+  document.title=T().title;
+  $('snd').textContent=T().sound;$('snd').setAttribute('aria-pressed',sound);
+  $('wizbtn').setAttribute('aria-label',T().poke);
+  $('en').setAttribute('aria-pressed',lang==='en');$('kn').setAttribute('aria-pressed',lang==='kn');
+  $('score').textContent=T().score(score);
+}
+
+function render(){
+  clearTimeout(timer);clearTimeout(back);
+  mag.classList.toggle('thinking',S.step==='think');
+  (VIEWS[S.step]||VIEWS.intro)();
+  quip='';
+}
+
+const VIEWS={
+  intro(){const t=T();
+    talk(t.introSay);
+    card.innerHTML=`<h2>${t.introH}</h2><p>${t.introP}</p>
+      <div class="acts"><button class="btn" data-go="len">${t.introBtn}</button></div>`;
+  },
+  len(){const t=T();
+    talk(t.lenSay);
+    card.innerHTML=`<h2>${t.lenH}</h2><p>${t.lenP}</p>
+      <div class="nums">${Array.from({length:11},(_,i)=>`<button data-len="${i+2}">${i+2}</button>`).join('')}</div>
+      <div class="acts"><button class="ghost" data-go="intro">${t.back}</button></div>`;
+  },
+  p1(){const t=T(),i=S.r1.length;
+    talk((quip?quip+' ':'')+t.p1Say(t.ord(i)));
+    card.innerHTML=`<h2>${t.p1H(i+1,S.n)}</h2>${prog(i,S.n)}
+      <div class="board">${ROWS.map((r,k)=>`<button class="row" data-r1="${k}" aria-label="${t.row(k+1)}: ${r.split('').join(' ')}">
+        <span class="lab">${t.row(k+1)}</span><span class="tiles">${r.split('').map(tile).join('')}</span><span class="tally">${tallyFor(S.r1,k)}</span></button>`).join('')}</div>
+      <div class="acts"><button class="ghost" data-undo>${t.undo}</button><span class="hint">${t.hint1}</span></div>`;
+  },
+  mix(){const t=T(),g=mixed();
+    talk(t.mixSay);sfx.whoosh();act('nod');
+    card.innerHTML=`<h2>${t.mixH}</h2><p>${t.mixP}</p>
+      <div class="board mix">${g.map((row,j)=>`<div class="row"><span class="lab">${t.row(j+1)}</span>
+        <span class="tiles">${row.map((c,i)=>c?`<span class="t" style="animation-delay:${i*.22+j*.05}s">${c}</span>`:'<span class="t e"></span>').join('')}</span><span></span></div>`).join('')}</div>
+      <div class="acts"><button class="btn" data-go="p2">${t.mixBtn}</button><button class="ghost" data-undo>${t.undo}</button></div>`;
+  },
+  p2(){const t=T(),i=S.r2.length,g=mixed();
+    talk((quip?quip+' ':'')+t.p2Say(t.ord(i)));
+    card.innerHTML=`<h2>${t.p2H(i+1,S.n)}</h2>${prog(i,S.n)}
+      <div class="board">${g.map((row,k)=>`<button class="row" data-r2="${k}" aria-label="${t.row(k+1)}: ${row.filter(Boolean).join(' ')}">
+        <span class="lab">${t.row(k+1)}</span><span class="tiles">${row.map(tile).join('')}</span><span class="tally">${tallyFor(S.r2,k)}</span></button>`).join('')}</div>
+      <div class="acts"><button class="ghost" data-undo>${t.undo}</button><span class="hint">${t.hint2}</span></div>`;
+  },
+  think(){const t=T();
+    talk(t.thinkSay);sfx.roll();
+    card.innerHTML=`<h2>${t.thinkH}</h2><p>${t.thinkP}</p>${prog(S.n,S.n)}`;
+    timer=setTimeout(()=>{S.step='reveal';S.sub='';render();
+      decode().forEach((c,i)=>setTimeout(()=>sfx.chime(i),i*250))},2400);
+  },
+  reveal(){const t=T(),L=decode(),bad=L.some(c=>!c),nm=L.map(c=>c||'?').join('');
+    if(!S.sub)talk(bad?t.revBad(nm):t.revSay(pretty(nm)));
+    let after='';
+    if(S.sub==='yes'){talk(t.yesSay);after=`<div class="acts"><button class="btn" data-again>${t.again}</button></div>`}
+    else if(S.sub==='no'){talk(t.noSay);after=`<form class="field" id="realf"><label for="real" class="hint" style="flex-basis:100%">${t.realL}</label>
+        <input id="real" maxlength="14" autocomplete="off" spellcheck="false"><button class="btn">${t.checkBtn}</button></form>
+        <div id="res"></div><div class="acts"><button class="ghost" data-again>${t.tryAgain}</button></div>`}
+    else after=`<p>${t.ask}</p><div class="acts"><button class="btn" data-yes>${t.yes}</button><button class="ghost" data-no>${t.no}</button></div>`;
+    card.innerHTML=`<h2>${t.revH}</h2>
+      <div class="reveal">${L.map((c,i)=>`<span class="t" style="animation-delay:${S.sub?0:i*.25}s">${c||'?'}</span>`).join('')}</div>${after}`;
+    if(S.sub==='no'){const f=$('realf');f.addEventListener('submit',e=>{e.preventDefault();check($('real').value)});$('real').focus()}
+  }
+};
+
+function check(v){
+  const t=T(),w=v.toUpperCase().replace(/[^A-Z]/g,''),res=$('res');
+  if(!w){res.innerHTML='';return}
+  let html=w.length!==S.n?`<p class="no">${t.lenOff(w.length,S.n)}</p>`:'';
+  let wrong=0;
+  const items=[...w].slice(0,S.n).map((c,i)=>{
+    const er1=ROWS.findIndex(r=>r.includes(c)),er2=ROWS[er1].indexOf(c),msgs=[];
+    if(S.r1[i]!==er1)msgs.push(t.r1Off(S.r1[i]+1,er1+1));
+    if(S.r2[i]!==er2)msgs.push(t.r2Off(S.r2[i]+1,er2+1));
+    wrong+=msgs.length;
+    return `<li><span class="t">${c}</span>${msgs.length?msgs.map(m=>`<span class="no">${m}</span>`).join('<br>'):`<span class="ok">${t.okL}</span>`}</li>`;
+  });
+  if(!wrong&&w.length===S.n)html+=`<p class="ok">${t.allOk}</p>`;
+  res.innerHTML=html+`<ul class="check">${items.join('')}</ul>`;
+}
+
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const cols=['#43d3c6','#f7ecd9','#e4304b','#ffffff','#8ef0e6'];
+  for(let i=0;i<80;i++){
+    const s=document.createElement('span');s.className='cf';
+    s.style.left=Math.random()*100+'vw';s.style.background=cols[i%cols.length];
+    s.style.animationDelay=Math.random()*.8+'s';s.style.animationDuration=2+Math.random()*1.5+'s';
+    document.body.appendChild(s);setTimeout(()=>s.remove(),4200);
+  }
+}
+
+function flash(sel){const b=card.querySelector(sel);if(b)b.classList.add('chosen')}
+let busy=false;
+function pick(round,k){
+  if(busy)return;
+  if(round===1&&(S.step!=='p1'||k>5))return;
+  if(round===2&&(S.step!=='p2'||k>4))return;
+  busy=true;sfx.blip();act('nod');flash(`[data-r${round}="${k}"]`);
+  setTimeout(()=>{
+    busy=false;
+    const a=round===1?S.r1:S.r2;a.push(k);
+    if(a.length>=S.n)S.step=round===1?'mix':'think';
+    else if(Math.random()<.5)quip=pickRand(T().quips);
+    render();
+  },220);
+}
+function undo(){
+  if(S.step==='p2'){if(S.r2.length)S.r2.pop();else S.step='mix'}
+  else if(S.step==='mix'){S.r1.pop();S.step='p1'}
+  else if(S.step==='p1'){if(S.r1.length)S.r1.pop();else S.step='len'}
+  sfx.blip();render();
+}
+
+card.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if(d.go){if(d.go==='intro'){S.r1=[];S.r2=[]}S.step=d.go;sfx.blip();render()}
+  else if(d.len){S.n=+d.len;S.r1=[];S.r2=[];S.step='p1';sfx.blip();render()}
+  else if(d.r1!=null)pick(1,+d.r1);
+  else if(d.r2!=null)pick(2,+d.r2);
+  else if('undo' in d)undo();
+  else if('yes' in d){S.sub='yes';score++;store.set('mrg-score',score);statics();render();confetti();sfx.fan();act('cheer')}
+  else if('no' in d){S.sub='no';sfx.sad();render()}
+  else if('again' in d){S={step:'intro',n:5,r1:[],r2:[],sub:''};sfx.blip();render()}
+});
+
+$('wizbtn').addEventListener('click',()=>{
+  sfx.poke();act('cheer');
+  clearTimeout(back);
+  talk(pickRand(T().pokes),1);
+  back=setTimeout(()=>talk(cur),2200);
+});
+document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{
+  lang=b.dataset.lang;store.set('mrg-lang',lang);statics();
+  if(S.step!=='think')render();else talk(T().thinkSay);
+}));
+$('snd').addEventListener('click',()=>{sound=!sound;store.set('mrg-snd',sound?'1':'0');statics();sfx.blip()});
+
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  const k=+e.key;if(!(k>=1&&k<=6))return;
+  if(S.step==='p1')pick(1,k-1);else if(S.step==='p2')pick(2,k-1);
+});
+
+/* keep progress across reloads */
+const h=window.claude?.hot;
+h?.snapshot?.(()=>S);
+function start(d){
+  if(d&&d.step&&VIEWS[d.step]&&Array.isArray(d.r1)&&Array.isArray(d.r2))S={step:d.step,n:+d.n||5,r1:d.r1,r2:d.r2,sub:d.sub||''};
+  statics();render();
+}
+h?.ready?h.ready(start):start(h?.data??{});
+}
+</script>
+</body>
+</html>
